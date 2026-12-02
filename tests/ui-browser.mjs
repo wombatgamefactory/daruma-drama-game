@@ -1,5 +1,5 @@
 // ui-browser.mjs - drives the real UI in headless Chromium: landing and setup, human v Easy (every
-// level that is registered), 3 / 4 / 5 players, bot v bot, pass-and-play (hands hidden, first fall
+// level that is registered), 2 / 3 / 4 / 5 players, bot v bot, pass-and-play (hands hidden, first fall
 // included), a game under non-standard rules, the no-Worker fallback, reduced motion, phone widths
 // and a clean console. Starts its own static server on a free port; needs Playwright, which is NOT a
 // dependency of this repo: it is looked up as `playwright`, then in the global npm root, or from
@@ -141,7 +141,7 @@ async function playHuman(page, stats = {}, limitMs = 150000) {
   check('landing: title', (await page.title()) === 'Daruma Drama');
   check('landing: the hook', (await page.textContent('.hero__hook')) === 'Every card you lose with stays in front of you, knocked over. Your oldest fallen card is your own personal trump.');
   check('landing: the strapline', (await page.textContent('.hero__strap')) === 'Fall seven times, stand up eight.');
-  check('landing: stat strip', /3-5[\s\S]*Players[\s\S]*30-40[\s\S]*Minutes[\s\S]*10\+[\s\S]*Ages/.test(await page.textContent('.stats')));
+  check('landing: stat strip says 2-5 players', /2-5[\s\S]*Players[\s\S]*30-40[\s\S]*Minutes[\s\S]*10\+[\s\S]*Ages/.test(await page.textContent('.stats')));
   const opts = await page.$$eval('select[name=type1] option', (o) => o.map((x) => x.value));
   check('landing: Human and the three bot levels are on the menu', ['human', 'easy', 'medium', 'hard'].every((v) => opts.includes(v)), opts.join(','));
   check('landing: Easy is selectable', levels.includes('easy'));
@@ -149,7 +149,7 @@ async function playHuman(page, stats = {}, limitMs = 150000) {
   check('landing: hero art loaded', await page.$eval('.hero__img', (i) => i.complete && i.naturalWidth > 100));
   const href = await page.getAttribute('a[data-action=rulebook]', 'href');
   const r = await page.request.get(BASE + href);
-  check('landing: rule book PDF link works', href === 'rules/daruma-drama-rule-book-v5.pdf' && r.status() === 200 && (await r.body()).slice(0, 4).toString() === '%PDF');
+  check('landing: rule book PDF link works', href === 'rules/daruma-drama-rule-book-v6.pdf' && r.status() === 200 && (await r.body()).slice(0, 4).toString() === '%PDF');
   check('landing: Playtest rules collapsed, no note', !(await page.$eval('#rules-panel', (d) => d.open)) && !(await page.isVisible('#rules-note')));
   await page.evaluate(() => { document.getElementById('rules-panel').open = true; });
   const rows = await page.locator('.rule:visible').count();
@@ -158,6 +158,11 @@ async function playHuman(page, stats = {}, limitMs = 150000) {
   check('landing: a non-standard switch shows the visible note', await page.isVisible('#rules-note') && /Non-standard rules are on \(line-2\)/.test(await page.textContent('#rules-note')));
   await page.click('[data-action=reset-rules]');
   check('landing: Standard rules resets and clears the note', !(await page.isVisible('#rules-note')) && (await page.inputValue('select[name="rule-LINE_LIMIT"]')) === '3');
+  check('landing: the player count offers 2, 3, 4 and 5 and opens on 4', JSON.stringify(await page.$$eval('input[name=players]', (r) => r.map((x) => x.value))) === '["2","3","4","5"]' && (await page.inputValue('input[name=players]:checked')) === '4');
+  await page.check('input[name=players][value="2"]');
+  check('landing: 2 players shows 2 seats and hides the 3-player-only switch', (await page.locator('.seatform:visible').count()) === 2 && (await page.locator('.rule:visible').count()) === 8);
+  check('landing: the how-to-play text says everybody deals once, twice each with two players', /Everybody deals once \(twice each with two players\), so a game is 3 to 5 hands/.test(await page.textContent('#how')));
+  check('landing: the description meta and the 2-5 text are in place', /2 to 5 players/.test(await page.$eval('meta[name=description]', (m) => m.content)) && /2 to 5 players/.test(await page.$eval('meta[property="og:description"]', (m) => m.content)));
   await page.check('input[name=players][value="3"]');
   check('landing: 3 players shows 3 seats and the 3-player-only switch', (await page.locator('.seatform:visible').count()) === 3 && (await page.locator('.rule:visible').count()) === 9);
   await page.check('input[name=players][value="5"]');
@@ -195,6 +200,48 @@ async function playHuman(page, stats = {}, limitMs = 150000) {
   await page.waitForSelector('.hand .card.is-legal');
   check('play again starts a new game with the same setup', (await page.locator('.seat').count()) === 4 && (await page.locator('.log__item--trick').count()) === 0);
   await page.close();
+}
+
+// ---------- two players (02/12/2026) ----------
+{
+  const page = await newPage();
+  await setup(page, { players: 2, types: ['human', 'easy'], names: ['Mia'], q: 'seed=12' });
+  await page.waitForSelector('.hand .card.is-legal');
+  check('2p: two seats on the table with trump and bank readable for both, 11 cards in hand', (await page.locator('.seat').count()) === 2 && (await page.locator('.seat .stat--trump').count()) === 2 && (await page.locator('.seat .stat--bank').count()) === 2 && (await page.locator('.hand .card').count()) === 11 && (await page.getAttribute('.table', 'data-n')) === '2');
+  check('2p: the status line says Hand 1 of 4 and the score pad has four rows', /Hand 1 of 4/.test(await page.textContent('.status__line')) && (await page.locator('.pad tbody tr').count()) === 4);
+  await shot(page, 'two-fall-1280');
+  const s = await playHuman(page);
+  check('2p: human plays 4 first falls and about 40 card plays, the game ends after 4 hands', s.falls === 4 && s.plays >= 4 + 4 * 5 && s.summaries === 4 && (await page.locator('.end--game').count()) === 1, `${s.plays} plays, ${s.falls} falls, ${s.summaries} summaries`);
+  check('2p: the end screen ranks both players, names the winner, the pad has 4 hands', (await page.locator('.ranking .rank').count()) === 2 && (await page.locator('.rank.is-winner').count()) >= 1 && /Mia/.test(await page.textContent('.ranking')) && (await page.locator('.pad--end tbody tr').count()) === 4);
+  check('2p: the log has 40 trick lines', (await page.locator('.log__item--trick').count()) === 40, `${await page.locator('.log__item--trick').count()}`);
+  await shot(page, 'two-end-1280');
+  check('2p: no horizontal scroll at the end', (await overflow(page)) <= 0);
+  await page.click('.end--game [data-action=again]');
+  await page.waitForSelector('.hand .card.is-legal');
+  check('2p: play again keeps two seats', (await page.locator('.seat').count()) === 2 && (await page.locator('.log__item--trick').count()) === 0);
+  await page.close();
+  for (const level of levels.filter((l) => l !== 'easy')) {
+    const p = await newPage();
+    await setup(p, { players: 2, types: ['human', level], q: 'seed=5' });
+    await p.waitForSelector('.hand .card.is-legal', { timeout: 60000 });
+    await p.evaluate(() => { window.__gap = 0; let last = performance.now(); setInterval(() => { const n = performance.now(); window.__gap = Math.max(window.__gap, n - last); last = n; }, 16); });
+    const r = await playHuman(p);
+    const gap = await p.evaluate(() => window.__gap);
+    check(`2p human v ${level}: game ends after 4 hands, decisions in a Web Worker, no main-thread stall (< 250 ms)`, (await p.locator('.end--game').count()) === 1 && r.falls === 4 && (await p.evaluate(() => document.body.dataset.botMode)) === 'worker' && gap < 250, `${Math.round(gap)} ms, ${r.falls} falls`);
+    await p.close();
+  }
+  const bb = await newPage();
+  await setup(bb, { players: 2, types: ['easy', 'medium'].map((t) => (t === 'medium' && !levels.includes('medium') ? 'easy' : t)), q: 'seed=3' });
+  await bb.waitForSelector('.end--game', { timeout: 90000 });
+  check('2p bot v bot: finishes by itself, two ranked rows, no hand shown', (await bb.locator('.rank').count()) === 2 && (await bb.locator('.hand .card').count()) === 0);
+  await bb.close();
+  const pp = await newPage();
+  await setup(pp, { players: 2, types: ['human', 'human'], names: ['Ann', 'Bo'], q: 'seed=2' });
+  await pp.waitForSelector('.cover');
+  check('2p pass-and-play: the first screen is a cover with no card or table in the DOM', (await pp.locator('.card, .cardimg, .hand, .table').count()) === 0 && /Pass to (Ann|Bo)/.test(await pp.textContent('.cover h2')));
+  const sp = await playHuman(pp);
+  check('2p pass-and-play: a cover before every human decision, the first fall included, never a leak', sp.covers >= 20 && sp.coverLeaks === 0 && sp.falls === 8 && (await pp.locator('.rank').count()) === 2, `${sp.covers} covers, ${sp.coverLeaks} leaks, ${sp.falls} falls`);
+  await pp.close();
 }
 
 // ---------- every registered level, and 3 / 5 players ----------
@@ -306,7 +353,7 @@ for (const level of levels.filter((l) => l !== 'easy')) {
 
 // ---------- responsive ----------
 for (const [w, h] of [[1440, 900], [1024, 800], [390, 844]]) {
-  for (const n of [3, 4, 5]) {
+  for (const n of [2, 3, 4, 5]) {
     const page = await newPage(w, h, w < 700 ? { hasTouch: true, isMobile: true } : {});
     await page.goto(`${BASE}?seed=1`);
     await page.waitForSelector('#setup-form');

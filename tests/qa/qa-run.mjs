@@ -3,8 +3,8 @@
 // 1. Copies the tracked files (plus any untracked, un-ignored ones) into
 //    <system temp>/daruma-drama-game-qa/site/daruma-drama-game/ and serves <temp>/site on a
 //    CASE-SENSITIVE static server (a request must match a real file name exactly, like Pages).
-// 2. Drives the game in headless Chromium: 3, 4 and 5 players against every bot level, all-bot
-//    games, pass-and-play with 2 and 3 humans, a game under every rules variant, the stats screen
+// 2. Drives the game in headless Chromium: 2, 3, 4 and 5 players against every bot level, all-bot
+//    games, pass-and-play with 2 and 3 humans (and two humans at two players), a game under every rules variant, the stats screen
 //    and its exports, the bug reporter, the rule book link, the consent banner / analytics loading
 //    on a real-looking host name, several widths, reduced motion, keyboard play, first-paint image
 //    weight and a case check of every referenced path.
@@ -339,7 +339,7 @@ await scenario('Landing page from the sub-path: first paint weight, links, socia
       check('og:image width and height match the art manifest', man && man.width === ow && man.height === oh, JSON.stringify({ ow, oh, man: man && [man.width, man.height] }));
       const tw = await meta('meta[name="twitter:image"]');
       check('twitter:image is absolute and the same file', tw === og, tw);
-      check('description meta is present and describes the game', /3 to 5 players/.test(await meta('meta[name=description]')));
+      check('description meta is present and describes the game', /2 to 5 players/.test(await meta('meta[name=description]')) && /2 to 5 players/.test(await meta('meta[property="og:description"]')));
       const href = await page.getAttribute('a[data-action=rulebook]', 'href');
       const r = await page.request.get(new URL(href, BASE).href);
       const body = await r.body();
@@ -397,6 +397,8 @@ await scenario('Responsive: landing page at every width', async () => {
     await page.goto(`${BASE}?seed=1`);
     await page.waitForSelector('#setup-form');
     await audit(page, `landing ${w}px`);
+    await page.check('input[name=players][value="2"]');
+    await audit(page, `landing ${w}px with 2 seats`);
     await page.check('input[name=players][value="5"]');
     await audit(page, `landing ${w}px with 5 seats`);
     await page.evaluate(() => { document.getElementById('rules-panel').open = true; });
@@ -406,9 +408,9 @@ await scenario('Responsive: landing page at every width', async () => {
   }
 });
 
-// ---------- full games against bots: 3, 4 and 5 players, every level ----------
+// ---------- full games against bots: 2, 3, 4 and 5 players, every level ----------
 for (const level of ['easy', 'medium', 'hard']) {
-  for (const n of [3, 4, 5]) {
+  for (const n of [2, 3, 4, 5]) {
     await scenario(`Human v ${level} bots, ${n} players, to the end`, async () => {
       const page = await newPage(1440, 900);
       const types = ['human', level, level, level, level];
@@ -420,13 +422,14 @@ for (const level of ['easy', 'medium', 'hard']) {
       await shot(page, 'first-fall');
       await page.evaluate(() => { window.__gap = 0; let last = performance.now(); setInterval(() => { const t = performance.now(); window.__gap = Math.max(window.__gap, t - last); last = t; }, 16); });
       const s = await playHuman(page);
-      check(`${n} first fall(s) chosen, ${n} hands and summaries`, s.falls === n && s.summaries === n, JSON.stringify(s));
+      const hands = n === 2 ? 4 : n; // two players each deal twice
+      check(`${hands} first fall(s) chosen, ${hands} hands and summaries`, s.falls === hands && s.summaries === hands, JSON.stringify(s));
       check('game-end panel up with a ranking, seat badges and a winner', (await page.locator('.end--game').count()) === 1 && (await page.locator('.ranking .rank').count()) === n && (await page.locator('.ranking .badge').count()) === n && (await page.locator('.rank.is-winner').count()) >= 1);
       check('badges say Human once and the bot level for the rest', (await page.locator('.ranking .badge--human').count()) === 1 && (await page.locator(`.ranking .badge--bot`).allTextContents()).every((t) => new RegExp(level, 'i').test(t)));
       check('illegal cards explain themselves (tooltip equals the click message)', s.illegalTried === 0 || s.tooltipMatches === s.illegalTried, `${s.tooltipMatches}/${s.illegalTried}`);
       check('legal cards carried a would-win hint', s.hints > 3);
       const tricks = n === 5 ? 8 : 10;
-      check(`the log has one trick line per trick (${n * tricks})`, (await page.locator('.log__item--trick').count()) === n * tricks, `${await page.locator('.log__item--trick').count()}`);
+      check(`the log has one trick line per trick (${hands * tricks})`, (await page.locator('.log__item--trick').count()) === hands * tricks, `${await page.locator('.log__item--trick').count()}`);
       check('the end screen has no "undefined", "NaN" or "null" text', !(await badText(page)));
       if (level !== 'easy') {
         const gap = await page.evaluate(() => window.__gap);
@@ -446,8 +449,8 @@ for (const level of ['easy', 'medium', 'hard']) {
   }
 }
 
-await scenario('All-bot games (3, 4 and 5 seats, mixed levels) finish by themselves', async () => {
-  for (const [n, types, seed] of [[3, ['hard', 'medium', 'easy'], 3], [4, ['medium', 'medium', 'hard', 'easy'], 4], [5, ['easy', 'easy', 'medium', 'hard', 'easy'], 5]]) {
+await scenario('All-bot games (2, 3, 4 and 5 seats, mixed levels) finish by themselves', async () => {
+  for (const [n, types, seed] of [[2, ['hard', 'medium'], 2], [3, ['hard', 'medium', 'easy'], 3], [4, ['medium', 'medium', 'hard', 'easy'], 4], [5, ['easy', 'easy', 'medium', 'hard', 'easy'], 5]]) {
     const page = await newPage(1280, 800);
     await setup(page, { players: n, types, q: `seed=${seed}`, delay: 15 });
     await page.waitForSelector('.seat');
@@ -467,6 +470,7 @@ await scenario('Pass-and-play: 2 and 3 humans, the hand is never visible under t
     { label: '2 humans + 1 bot (3 players)', n: 3, types: ['human', 'human', 'easy'], names: ['Ann', 'Bo', ''] },
     { label: '3 humans + 1 bot (4 players)', n: 4, types: ['human', 'human', 'easy', 'human'], names: ['Ann', 'Bo', '', 'Cy'] },
     { label: '3 humans (3 players)', n: 3, types: ['human', 'human', 'human'], names: ['Ann', 'Bo', 'Cy'] },
+    { label: '2 humans (2 players)', n: 2, types: ['human', 'human'], names: ['Ann', 'Bo'] },
   ];
   for (const c of cases) {
     for (const { w, h } of [{ w: 1440, h: 900 }, { w: 390, h: 844 }]) {
@@ -494,7 +498,8 @@ await scenario('Pass-and-play: 2 and 3 humans, the hand is never visible under t
       const leaks = await page.evaluate(() => window.__leaks);
       const covers = await page.evaluate(() => window.__covers);
       const humans = c.types.filter((t) => t === 'human').length;
-      check(`${tag}: a cover before every human decision, first fall included (${s.covers} covers, ${s.falls} falls for ${c.n} hands)`, s.covers >= humans * c.n * 5 && s.falls === humans * c.n, JSON.stringify(s));
+      const hands = c.n === 2 ? 4 : c.n; // two players each deal twice
+      check(`${tag}: a cover before every human decision, first fall included (${s.covers} covers, ${s.falls} falls for ${hands} hands)`, s.covers >= humans * hands * 5 && s.falls === humans * hands, JSON.stringify(s));
       check(`${tag}: a MutationObserver saw ${covers} cover mutations and never a hand, card, table or seat behind one`, leaks === 0 && covers > 0 && s.coverLeaks === 0, `${leaks} leaks`);
       check(`${tag}: the game ends with a ranking`, (await page.locator('.rank').count()) === c.n);
       if (w === 1440 && c.n === 4) await shot(page, 'end');
@@ -574,6 +579,7 @@ await scenario('Stats screen: empty state, filled state split by rules, CSV and 
     { players: 4, types: ['medium', 'medium', 'easy', 'easy'], rules: {} },
     { players: 5, types: ['easy', 'easy', 'easy', 'medium', 'easy'], rules: { LINE_LIMIT: '2' } },
     { players: 4, types: ['easy', 'easy', 'easy', 'easy'], rules: { LEFTOVER: 'minus1', TIEBREAK: 'shared' } },
+    { players: 2, types: ['medium', 'hard'], rules: {} },
   ];
   for (const g of plan) {
     await setup(page, { ...g, reload: false });
@@ -589,9 +595,10 @@ await scenario('Stats screen: empty state, filled state split by rules, CSV and 
   await page.click('.end--game [data-action=open-stats]');
   await page.waitForSelector('.dialog .st__table');
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('daruma-stats-v1')).games);
-  check(`stats list every game played (${stored.length} stored of 5)`, stored.length === 5);
+  check(`stats list every game played (${stored.length} stored of 6)`, stored.length === 6);
   const lead = await page.textContent('.dialog .st__lead');
-  check('lead line counts the 5 games', /^\s*5\s+games played/.test(lead), lead.slice(0, 60));
+  check('lead line counts the 6 games', /^\s*6\s+games played/.test(lead), lead.slice(0, 60));
+  check('the scores-by-player-count table has a row for 2 players (4 hands a game)', (await page.$$eval('.st__table tbody th', (ths) => ths.map((t) => t.textContent.trim()))).includes('2 players') && stored.some((g) => g.players === 2 && g.hands === 4));
   const sections = await page.$$eval('.st h3', (hs) => hs.map((h) => h.textContent));
   check('all stats sections present', ['Win rate by seat type', 'Win rate by seat position', 'Scores by player count', 'Ties and the tiebreak', 'By rules'].every((s) => sections.includes(s)) && sections.some((s) => /Human against/.test(s)), sections.join(' | '));
   const codes = await page.$$eval('.st__table tbody th', (ths) => ths.map((t) => t.textContent.trim()));
@@ -816,7 +823,7 @@ await scenario('Rules dialog and rule book PDF', async () => {
 // ---------- responsive sweep ----------
 await scenario('Responsive sweep: in-game, hand summary, end panel and dialogs at every width', async () => {
   for (const { w, h } of SCREENS) {
-    for (const n of [4, 5]) {
+    for (const n of [2, 4, 5]) {
       const page = await newPage(w, h, touchOpts(w));
       await setup(page, { players: n, types: ['human', 'medium', 'easy', 'easy', 'easy'], q: 'seed=9', delay: 0 });
       await page.waitForSelector('.hand .card.is-legal');
@@ -832,7 +839,7 @@ await scenario('Responsive sweep: in-game, hand summary, end panel and dialogs a
       });
       check(`${tag}: table inside the viewport with gutters`, geo.tl >= 0 && geo.tr <= geo.vw, JSON.stringify(geo));
       check(`${tag}: all ${geo.cards} hand cards inside the hand box, at least 44 px wide (${Math.round(geo.cw)} px)`, geo.handOk && geo.cw >= 44, JSON.stringify(geo));
-      if (n === 4) await shot(page, `fall-${w}x${h}`, { fullPage: true });
+      if (n === 4 || n === 2) await shot(page, `fall-${n}p-${w}x${h}`, { fullPage: true });
       // play a couple of tricks, then audit mid-game
       for (let i = 0; i < 3; i++) {
         if (!(await tryClick(page.locator('.hand .card.is-legal').first()))) break;
@@ -840,7 +847,7 @@ await scenario('Responsive sweep: in-game, hand summary, end panel and dialogs a
         await page.waitForFunction(() => document.querySelector('.hand .card.is-legal'), null, { timeout: 30000 }).catch(() => {});
       }
       await audit(page, `mid-game ${tag}`);
-      if (n === 5) await shot(page, `mid-5p-${w}x${h}`, { fullPage: true });
+      if (n === 5 || n === 2) await shot(page, `mid-${n}p-${w}x${h}`, { fullPage: true });
       if (n === 4 && w === 1440) {
         const contrast = await page.evaluate(CONTRAST);
         check('text contrast on the game screen (solid backgrounds, 4.5:1 / 3:1 large)', contrast.length === 0, contrast.slice(0, 6).join(' || '));

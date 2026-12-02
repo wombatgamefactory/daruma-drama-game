@@ -2,7 +2,7 @@
 // Python sim, variants, search sanity, timing and strength.
 //
 //  1. registry: easy, medium, hard offered; greedy registered but not offered.
-//  2. legality: 500 games at each of 3, 4 and 5 players for Easy, Medium and Greedy (every seat the level), zero
+//  2. legality: 500 games at each of 2, 3, 4 and 5 players for Easy, Medium and Greedy (every seat the level), zero
 //     refusals; Hard at 100 games per player count with a reduced search budget (--full: 500 games per player count at
 //     the real budget) plus full all-Hard games at the real budget; every proposal is a legal action from the view; the
 //     view is never mutated (checked in every 4th game).
@@ -41,7 +41,8 @@ const now = () => Number(process.hrtime.bigint()) / 1e6;
 
 // ---------- the parallel jobs (started first, collected at the end) ----------
 const WORKER_URL = new URL('./bots-worker.mjs', import.meta.url);
-const CONCURRENCY = Math.max(1, (typeof availableParallelism === 'function' ? availableParallelism() : cpus().length) - 1);
+// At most 8 worker threads (the machine rule for heavy jobs), whatever the core count.
+const CONCURRENCY = Math.min(8, Math.max(1, (typeof availableParallelism === 'function' ? availableParallelism() : cpus().length) - 1));
 const queue = [];
 let running = 0;
 function job(name, args) {
@@ -62,17 +63,17 @@ function pump() {
 }
 
 // Quick mode is sized for the full-line bonus (standard since 01/11/2026), whose wider score spread needs more games.
-const HARD_GAMES = FULL ? { 3: 300, 4: 300, 5: 300 } : { 3: 40, 4: 40, 5: 48 };
+const HARD_GAMES = FULL ? { 2: 300, 3: 300, 4: 300, 5: 300 } : { 2: 40, 3: 40, 4: 40, 5: 48 };
 const MED_GAMES = 400;
 const jobs = {
-  strengthHard: [3, 4, 5].map((n) => job('strength', { strong: 'hard', opp: 'medium', n, games: HARD_GAMES[n], tag: 'str-hm' })),
-  // --full splits the 500-game Hard sweep by player count so the three run in parallel
+  strengthHard: [2, 3, 4, 5].map((n) => job('strength', { strong: 'hard', opp: 'medium', n, games: HARD_GAMES[n], tag: 'str-hm' })),
+  // --full splits the 500-game Hard sweep by player count so the four run in parallel
   legalHard: FULL
-    ? [3, 4, 5].map((n) => job('legality', { spec: { special: 'hard', others: ['medium'] }, gamesPerCount: 500, tag: 'hard-full', counts: [n] }))
+    ? [2, 3, 4, 5].map((n) => job('legality', { spec: { special: 'hard', others: ['medium'] }, gamesPerCount: 500, tag: 'hard-full', counts: [n] }))
     : [job('legality', { spec: { special: 'hard-fast', others: ['medium', 'easy', 'greedy'] }, gamesPerCount: 100, tag: 'hard-fast' })],
   legalHardAll: job('legality', { spec: { all: 'hard' }, gamesPerCount: FULL ? 6 : 2, tag: 'hard-all', viewCheckEvery: 1 }),
   legal: ['easy', 'medium', 'greedy'].map((level) => [level, job('legality', { spec: { all: level }, gamesPerCount: 500, tag: level })]),
-  strengthMedium: [3, 4, 5].map((n) => [n, Promise.all([
+  strengthMedium: [2, 3, 4, 5].map((n) => [n, Promise.all([
     job('strength', { strong: 'easy', opp: 'easy', n, games: MED_GAMES, tag: 'str-ee' }),
     job('strength', { strong: 'medium', opp: 'easy', n, games: MED_GAMES, tag: 'str-me' }),
   ])]),
@@ -234,7 +235,7 @@ const variantJobs = ruleSets.map((rs) => job('variants', { label: rs.label, rule
   console.log('  strength (strong seat rotated; win = 1/winners for a shared win; z vs the 1/N base rate):');
   for (const [n, p] of jobs.strengthMedium) {
     const [base, m] = await p;
-    const h = await jobs.strengthHard[n - 3];
+    const h = await jobs.strengthHard[n - 2];
     row('Easy v Easy (control)', base); row('Medium v Easy', m); row('Hard v Medium', h);
     check(`${n}p: Easy v Easy is at the base rate (|z| < 3.5)`, Math.abs(base.z) < 3.5, `z=${base.z.toFixed(2)}`);
     check(`${n}p: one Medium v Easy opponents wins clearly more than 1/${n} (z >= 3)`, m.z >= 3 && m.rate > base.rate, `${(100 * m.rate).toFixed(1)}%, z=${m.z.toFixed(2)}`);

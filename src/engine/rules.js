@@ -33,11 +33,12 @@ export const COLOUR_THEME = {
 export const CONSTANTS = {
   MIN_NUMBER: 1,
   MAX_NUMBER: 11, // R1.1
-  MIN_PLAYERS: 3, // R1.5
+  MIN_PLAYERS: 2, // R1.5 (2 to 5 since 02/12/2026)
   MAX_PLAYERS: 5,
-  HAND_SIZE_BY_COUNT: { 3: 11, 4: 11, 5: 9 }, // R3.2
+  HAND_SIZE_BY_COUNT: { 2: 11, 3: 11, 4: 11, 5: 9 }, // R3.2
+  HANDS_PER_GAME_TWO_PLAYER: 4, // R2.1: with two players each deals twice; at 3-5 a game is one hand per player
   HAND_SIZE_TEN: 10, // RV4.2
-  LINE_LIMIT_SCALED: { 3: 2, 4: 3, 5: 3 }, // RV1.2
+  LINE_LIMIT_SCALED: { 2: 2, 3: 2, 4: 3, 5: 3 }, // RV1.2 (2 players take the 3-player value)
   MIN_HAND_SHRINKING: 4, // RV3.2
   SHRINKING_HAND_CAP: 11, // RV3.3 (HAND_SIZE_TEN under V4 ten)
   DROPPED_COLOUR_3P: 'purple', // RV5.2
@@ -63,7 +64,7 @@ export const CONSTANTS = {
 export const VARIANTS = [
   { id: 'V1', name: 'LINE_LIMIT', code: 'line', values: ['3', '2', 'scaled'], implemented: ['3', '2', 'scaled'],
     default: '3', rule: 'R7.2, RV1', label: 'Fall line limit',
-    valueLabels: { 3: '3 cards', 2: '2 cards', scaled: '2 at 3 players, 3 at 4-5' },
+    valueLabels: { 3: '3 cards', 2: '2 cards', scaled: '2 at 2-3 players, 3 at 4-5' },
     description: 'A fall line holds at most this many cards; one more knocks the leftmost off.' },
   { id: 'V2', name: 'FIRST_FALL', code: 'fall', values: ['chosen', 'top'], implemented: ['chosen', 'top'],
     default: 'chosen', rule: 'R4, RV2', label: 'First fall',
@@ -72,11 +73,11 @@ export const VARIANTS = [
   { id: 'V3', name: 'FORMAT', code: 'fmt', values: ['pad', 'shrinking'], implemented: ['pad', 'shrinking'],
     default: 'pad', rule: 'R2.1, RV3', label: 'Format',
     valueLabels: { pad: 'Score pad, one hand each', shrinking: 'Shrinking deck, no pad' },
-    description: 'pad: one hand per player, full deck each hand; shrinking: banked cards leave the deck until it cannot deal 4 each.' },
+    description: 'pad: one hand per player (two each with two players), full deck each hand; shrinking: banked cards leave the deck until it cannot deal 4 each.' },
   { id: 'V4', name: 'HAND_SIZE', code: 'hand', values: ['standard', 'ten'], implemented: ['standard', 'ten'],
     default: 'standard', rule: 'R3.2, RV4', label: 'Hand size',
-    valueLabels: { standard: '11 / 11 / 9', ten: '10 at every count' },
-    description: 'standard: 11 cards at 3-4 players, 9 at 5; ten: 10 cards at every count.' },
+    valueLabels: { standard: '11 (9 at 5 players)', ten: '10 at every count' },
+    description: 'standard: 11 cards at 2-4 players, 9 at 5; ten: 10 cards at every count.' },
   { id: 'V5', name: 'DECK_3P', code: 'deck3', values: ['full', 'drop_purple'], implemented: ['full', 'drop_purple'],
     default: 'full', rule: 'R1.1, RV5', label: '3-player deck', onlyFor: [3],
     valueLabels: { full: 'All 55 cards', drop_purple: '44 cards (no Purple)' },
@@ -157,7 +158,7 @@ export function rulesCode(rules, n) {
  * @returns {{ n:number, lineLimit:number, fullLineBonus:number, colours:string[], deckSize:number, handSize:number|null,
  *   handCap:number|null, minHand:number|null, handsPerGame:number|null }}
  *   handSize: pad format cards per player per hand; handCap/minHand: shrinking format;
- *   handsPerGame: pad = n, shrinking = null (variable).
+ *   handsPerGame: pad = n (4 with two players, who each deal twice), shrinking = null (variable).
  */
 export function deriveParams(rules, n) {
   if (!Number.isInteger(n) || n < CONSTANTS.MIN_PLAYERS || n > CONSTANTS.MAX_PLAYERS) {
@@ -181,6 +182,6 @@ export function deriveParams(rules, n) {
     handSize,
     handCap: pad ? null : (ten ? CONSTANTS.HAND_SIZE_TEN : CONSTANTS.SHRINKING_HAND_CAP),
     minHand: pad ? null : CONSTANTS.MIN_HAND_SHRINKING,
-    handsPerGame: pad ? n : null,
+    handsPerGame: pad ? (n === 2 ? CONSTANTS.HANDS_PER_GAME_TWO_PLAYER : n) : null,
   };
 }

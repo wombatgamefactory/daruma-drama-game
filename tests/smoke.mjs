@@ -1,5 +1,5 @@
-// smoke.mjs - Easy bots only: 1000 games at each of 3, 4 and 5 players, and 1000 games under
-// every non-default variant value (player counts rotating 3/4/5). Every game must terminate,
+// smoke.mjs - Easy bots only: 1000 games at each of 2, 3, 4 and 5 players, and 1000 games under
+// every non-default variant value (player counts rotating 2/3/4/5). Every game must terminate,
 // with zero refused bot actions, legalActionsFromView = getValidActions at every decision,
 // card conservation after every action (R13.1), and the state JSON round-tripping (play
 // continues on the parsed copy). The same seed must give an identical game.
@@ -14,7 +14,7 @@ import { suite, conservation } from './lib.mjs';
 
 const { check, done } = suite('smoke');
 const GAMES = 1000;
-const MAX_ACTIONS_PER_GAME = 600; // a 5-player game is under 300 decisions; near this is a livelock
+const MAX_ACTIONS_PER_GAME = 600; // a 5-player game is under 300 decisions, a 2-player game about 100; near this is a livelock
 const ROUND_TRIP_EVERY_STEP_GAMES = 30; // per run: the first N games round-trip after every action; the rest after every hand
 
 /** Plays a game with Easy bots; returns counters. */
@@ -65,12 +65,12 @@ function run(label, playersFor, rules, games = GAMES) {
 }
 
 const t0 = process.hrtime.bigint();
-for (const n of [3, 4, 5]) run(`std ${n}p`, () => n, {});
+for (const n of [2, 3, 4, 5]) run(`std ${n}p`, () => n, {});
 for (const def of VARIANTS) {
   for (const value of def.values) {
     if (value === def.default) continue;
     // DECK_3P only matters at 3 players: play all its games there.
-    run(`${def.name}=${value}`, def.onlyFor ? () => def.onlyFor[0] : (i) => 3 + (i % 3), { [def.name]: value });
+    run(`${def.name}=${value}`, def.onlyFor ? () => def.onlyFor[0] : (i) => 2 + (i % 4), { [def.name]: value });
   }
 }
 

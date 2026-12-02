@@ -174,6 +174,32 @@ async function playSome(page, count) {
   await page.close();
 }
 
+// ---------- two players (02/12/2026): the stored record, the stats screen and the analytics events ----------
+{
+  const page = await newPage();
+  await page.goto(`${BASE}?botdelay=0&seed=71`);
+  await page.waitForSelector('#setup-form');
+  await start(page, { players: 2, types: ['easy', 'easy'], seed: 71, reload: false });
+  await finish(page);
+  await openStats(page, '.end');
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('daruma-stats-v1')).games);
+  const g = stored[0];
+  check('2p store: one record, players 2, 4 hands of 2 scores, 40 tricks, rules std', stored.length === 1 && g.players === 2 && g.hands === 4 && g.hand_scores.length === 4 && g.hand_scores.every((h) => h.length === 2) && g.tricks === 40 && g.seats.length === 2 && g.rules_code === 'std', JSON.stringify(g).slice(0, 200));
+  const text = await page.textContent('.dialog');
+  check('2p stats: the scores-by-player-count table has a "2 players" row and no NaN', /2 players/.test(text) && !/NaN|undefined/.test(text));
+  const [csvDl] = await Promise.all([page.waitForEvent('download'), page.click('[data-action=export-csv]')]);
+  const rows = fs.readFileSync(await csvDl.path(), 'utf8').trim().split('\n');
+  check('2p export: the CSV row says players 2 and has the header width', rows.length === 2 && rows[1].split(',')[3] === '2');
+  const calls = await events(page);
+  const gs = calls.filter((c) => c[1] === 'game_start').map((c) => c[2]);
+  const he = calls.filter((c) => c[1] === 'hand_end').map((c) => c[2]);
+  const ge = calls.filter((c) => c[1] === 'game_end').map((c) => c[2]);
+  check('2p analytics: game_start sends player_count 2, 0 humans, 2 bots and rules_code std', gs.length === 1 && gs[0].player_count === 2 && gs[0].human_players === 0 && gs[0].bot_players === 2 && gs[0].rules_code === 'std', JSON.stringify(gs));
+  check('2p analytics: four hand_end events, then game_end with player_count 2, hands 4, tricks 40', he.length === 4 && ge.length === 1 && ge[0].player_count === 2 && ge[0].hands === 4 && ge[0].tricks === 40 && ge[0].winning_score === g.winning_score, JSON.stringify(ge));
+  check('2p analytics: only whitelisted params', calls.every((c) => Object.keys(c[2] || {}).every((k) => ALLOWED_PARAMS.includes(k))));
+  await page.close();
+}
+
 // ---------- human game: bug reporter, abandonment ----------
 {
   const page = await newPage();

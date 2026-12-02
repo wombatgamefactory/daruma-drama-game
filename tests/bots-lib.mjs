@@ -53,8 +53,8 @@ export function tableLevels(spec, n, i) {
   return Array.from({ length: n }, (_, s) => (s === i % n ? spec.special : spec.others[(s + i) % spec.others.length]));
 }
 
-/** Legality sweep: `gamesPerCount` games at each of 3, 4 and 5 players. Returns counters. */
-export function legalitySweep({ spec, gamesPerCount, tag, counts = [3, 4, 5], viewCheckEvery = 4 }) {
+/** Legality sweep: `gamesPerCount` games at each of 2, 3, 4 and 5 players. Returns counters. */
+export function legalitySweep({ spec, gamesPerCount, tag, counts = [2, 3, 4, 5], viewCheckEvery = 4 }) {
   const out = { games: 0, refusals: 0, illegal: 0, mutated: 0, unfinished: 0 };
   for (const n of counts) {
     for (let i = 0; i < gamesPerCount; i++) {
@@ -68,7 +68,7 @@ export function legalitySweep({ spec, gamesPerCount, tag, counts = [3, 4, 5], vi
 
 /** One rule set across player counts and tables (medium, greedy, one hard-fast seat, sometimes all hard-fast). */
 export function variantSweep({ label, rules, onlyFor, rounds }) {
-  const counts = onlyFor || [3, 4, 5];
+  const counts = onlyFor || [2, 3, 4, 5];
   const out = { games: 0, bad: 0, notes: [] };
   for (let i = 0; i < rounds; i++) {
     const n = counts[i % counts.length];

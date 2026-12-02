@@ -127,7 +127,7 @@ export function dealHand(state, events) {
  * A new game, dealt and ready for the first decision, plus the events of the start.
  * @param {object} opts
  * @param {number|string} opts.seed       drives the first dealer (if random) and every shuffle
- * @param {number} opts.players           3, 4 or 5 (R1.5)
+ * @param {number} opts.players           2, 3, 4 or 5 (R1.5)
  * @param {object} [opts.rules]           variant overrides (rules.js VARIANTS)
  * @param {number|null} [opts.firstDealer] seat of the first dealer; default drawn from the seed (R2.4)
  * @param {Array<{hands: string[][], setAside?: string[]}>|null} [opts.deals]

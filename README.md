@@ -1,6 +1,6 @@
 # Daruma Drama
 
-A trick-taking card game for 3 to 5 players, played in the browser. About 30 to 40 minutes a game, ages 10 and up.
+A trick-taking card game for 2 to 5 players, played in the browser. About 30 to 40 minutes a game, ages 10 and up.
 
 *Fall seven times, stand up eight.* Every card you lose with stays in front of you, knocked over, in a **fall line**. Your oldest fallen card is your own **personal trump**. Lose tricks to build a line, then win one to rise and bank every card in it as points. The art of the game is choosing when to stand up.
 
@@ -12,13 +12,13 @@ A trick-taking card game for 3 to 5 players, played in the browser. About 30 to 
 - The player left of the dealer leads. You must follow the colour led if you can. If you cannot, you may play any card, and a card of your trump colour will trump.
 - The highest card of the colour led wins unless someone trumps. The highest trump wins.
 - Every loser's card falls onto the right-hand end of their line (three cards at most: a fourth knocks the leftmost off, and your trump changes). The winner banks their whole line into their score pile (1 point a card, plus 2 bonus points for rising from a full line of three) and leads next with an empty line.
-- A hand lasts until the cards run out. Cards still lying in a line are lost; you score the cards you banked. Everybody deals once, so a game is 3 to 5 hands. Highest total wins; if players tie, the one who left the fewest cards on their line at the ends of hands wins.
+- A hand lasts until the cards run out. Cards still lying in a line are lost; you score the cards you banked. Everybody deals once (twice each with two players), so a game is 3 to 5 hands. Highest total wins; if players tie, the one who left the fewest cards on their line at the ends of hands wins.
 
-The printed rule book is in [`rules/`](rules/daruma-drama-rule-book-v5.pdf), and the page has a short how-to-play.
+The printed rule book is in [`rules/`](rules/daruma-drama-rule-book-v6.pdf), and the page has a short how-to-play.
 
 ## What is in the game
 
-- 3, 4 or 5 seats. Each seat can be a human or an Easy, Medium or Hard bot. Set every seat to a bot to watch a game.
+- 2 to 5 seats. Each seat can be a human or an Easy, Medium or Hard bot. Set every seat to a bot to watch a game.
 - Pass and play: with two or more humans on one device, a cover hides each hand between turns, including during the simultaneous first fall.
 - When you follow, a mark on each playable card shows whether it would win the trick as it stands, and every card you cannot play says why.
 - For learners, you play every card yourself, even when only one is legal. Tick "Play forced cards for me" on the setup screen to have those played automatically.
@@ -51,7 +51,7 @@ Runs every Node test suite: the engine's purity, the rules (one check per number
 npm run test:browser
 ```
 
-Drives the real page in headless Chromium: full games against each bot level at 3, 4 and 5 players, pass-and-play, a game under non-standard rules, the stats screen and exports, the bug reporter and several screen widths. This one needs [Playwright](https://playwright.dev) (`npm install -g playwright`, then `npx playwright install chromium`); the tests look for it in the global npm folder, or in the folder named by the `PLAYWRIGHT_PATH` environment variable.
+Drives the real page in headless Chromium: full games against each bot level at 2, 3, 4 and 5 players, pass-and-play, a game under non-standard rules, the stats screen and exports, the bug reporter and several screen widths. This one needs [Playwright](https://playwright.dev) (`npm install -g playwright`, then `npx playwright install chromium`); the tests look for it in the global npm folder, or in the folder named by the `PLAYWRIGHT_PATH` environment variable.
 
 Two more scripts are for people preparing a release:
 

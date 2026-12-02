@@ -119,7 +119,7 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
   let actions = 0; let drift = 0; let firstDrift = ''; let framesBad = 0; let modals = 0; let handEnds = 0; let decided = 0; let tricks = 0; let games = 0;
   for (const cfg of CONFIGS) {
     for (let seed = 1; seed <= 12; seed++) {
-      for (const players of [3, 4, 5]) {
+      for (const players of [2, 3, 4, 5]) {
         for (const humans of [[0], [0, 2], []]) {
           if (humans.some((h) => h >= players)) continue;
           if (!(seed <= 4 || humans.length === 1)) continue;
@@ -193,10 +193,11 @@ function diffKeys(a, b) {
 {
   const levels = botLevels();
   const html = landingHtml(levels, DEFAULT_SETUP, '');
-  check('landing: the hook, the strapline and the stat strip', html.includes('Every card you lose with stays in front of you, knocked over. Your oldest fallen card is your own personal trump.') && html.includes('Fall seven times, stand up eight.') && /3-5<\/b><span>Players[\s\S]*30-40<\/b><span>Minutes[\s\S]*10\+<\/b><span>Ages/.test(html));
-  check('landing: the rule book link points at the v5 PDF', RULEBOOK_URL === 'rules/daruma-drama-rule-book-v5.pdf' && html.includes(`href="${RULEBOOK_URL}"`));
+  check('landing: the hook, the strapline and the stat strip', html.includes('Every card you lose with stays in front of you, knocked over. Your oldest fallen card is your own personal trump.') && html.includes('Fall seven times, stand up eight.') && /2-5<\/b><span>Players[\s\S]*30-40<\/b><span>Minutes[\s\S]*10\+<\/b><span>Ages/.test(html));
+  check('landing: the rule book link points at the v6 PDF (and the PDF is bundled)', RULEBOOK_URL === 'rules/daruma-drama-rule-book-v6.pdf' && fs.existsSync(new URL(`../${RULEBOOK_URL}`, import.meta.url)) && html.includes(`href="${RULEBOOK_URL}"`));
   check('landing: the watch-the-bots hint', /Set every seat to a bot to watch a game/.test(html));
-  check('landing: seats for 3, 4 and 5 players, names editable', [0, 1, 2, 3, 4].every((i) => html.includes(`name="type${i}"`) && html.includes(`name="name${i}"`)) && ['3', '4', '5'].every((n) => html.includes(`name="players" value="${n}"`)));
+  check('landing: seats for 2, 3, 4 and 5 players, names editable; the page opens on 4', [0, 1, 2, 3, 4].every((i) => html.includes(`name="type${i}"`) && html.includes(`name="name${i}"`)) && ['2', '3', '4', '5'].every((n) => html.includes(`name="players" value="${n}"`)) && !['1', '6'].some((n) => html.includes(`name="players" value="${n}"`)) && /name="players" value="4" checked/.test(html) && DEFAULT_SETUP.players === 4);
+  check('landing: the text says 2 to 5 players and that everybody deals once (twice each with two)', /Everybody deals once \(twice each with two players\), so a game is 3 to 5 hands\./.test(html) && !/3-5|3 to 5 players/.test(html));
   const rules = rulesPanelHtml(DEFAULT_SETUP);
   check('rules panel: one row per VARIANTS entry with every value and its description', VARIANTS.every((v) => rules.includes(`name="rule-${v.name}"`) && v.values.every((x) => rules.includes(`value="${x}"`)) && rules.includes(v.label)));
   check('rules panel: collapsed, with a Standard rules reset', /<details class="rules"/.test(rules) && !/<details class="rules"[^>]* open/.test(rules) && /data-action="reset-rules"/.test(rules));
@@ -288,6 +289,41 @@ function diffKeys(a, b) {
   const html = landingHtml(botLevels(), DEFAULT_SETUP);
   check('setup: "Play forced cards for me" checkbox, unchecked by default', DEFAULT_SETUP.autoPlayForced === false && /name="autoPlayForced"/.test(html) && !/name="autoPlayForced"[^>]*checked/.test(html));
   check('setup: the checkbox is checked when the setup asks for it', /name="autoPlayForced"[^>]*checked/.test(landingHtml(botLevels(), { ...DEFAULT_SETUP, autoPlayForced: true })));
+}
+
+{
+  // Two players (02/12/2026): pass-and-play with two humans, and one human v a bot, on every screen builder.
+  const ctl = createController({ seats: [{ type: 'human', name: 'Ann' }, { type: 'human', name: 'Bo' }], seed: 'pp-two' });
+  const ui = { frame: null, modal: null, selected: null, note: '', panels: {} };
+  const rng = makeRng('pp-two');
+  let leaks = 0; let covers = 0; let htmlBad = 0; let guard = 0;
+  while (!ctl.isFinished() && guard++ < 2000) {
+    ctl.runBots();
+    if (ctl.isFinished()) break;
+    const board = boardFromState(ctl.state, ctl.humanSeats);
+    if (ctl.needsHandoff()) {
+      covers++;
+      if (/data-card|cardimg|class="hand/.test(coverHtml({ names: ctl.names }, ctl.state.toAct, ctl.state.phase))) leaks++;
+      if (makeVm({ ctl, ui, board, log: [] }).hand !== null) leaks++;
+      ctl.reveal(ctl.state.toAct);
+      continue;
+    }
+    const vm = makeVm({ ctl, ui, board, log: [] });
+    const out = [tableHtml(vm), handBoxHtml(vm), sideHtml(vm), statusHtml(vm)].join('');
+    if (/undefined|NaN|\[object/.test(out) || (out.match(/class="seat /g) || []).length !== 2 || !/data-n="2"/.test(out)) htmlBad++;
+    ctl.play(rngPick(rng, ctl.legalActions()));
+  }
+  check('2p pass-and-play: a cover before every human decision, no card in a cover, two seats on the table', ctl.isFinished() && covers >= 10 && leaks === 0 && htmlBad === 0, `${covers} covers, ${leaks} leaks, ${htmlBad} bad`);
+  check('2p: four hands on the score pad and "Hand n of 4" in the status line', ctl.state.handLog.length === 4 && ctl.state.params.handsPerGame === 4);
+  const vsBot = createController({ seats: [{ type: 'human', name: 'Mia' }, { type: 'hard' }], seed: 'two-vs-bot' });
+  vsBot.runBots();
+  const b0 = boardFromState(vsBot.state, vsBot.humanSeats);
+  const vm0 = makeVm({ ctl: vsBot, ui, board: b0, log: [] });
+  check('2p v a bot: the first hand reads "Hand 1 of 4", the pad has four rows, nothing is undefined', /Hand 1 of 4/.test(statusHtml(vm0)) && (sideHtml(vm0).match(/Hand \d/g) || []).length >= 4 && !/undefined|NaN/.test(tableHtml(vm0) + sideHtml(vm0)));
+  const done2 = createController({ seats: [{ type: 'easy' }, { type: 'medium' }], seed: 3 });
+  done2.runBots();
+  const vmEnd = makeVm({ ctl: done2, ui, board: boardFromState(done2.state, []), log: [] });
+  check('2p end screen: two ranked rows, a four-hand score pad', (gameEndHtml(vmEnd).match(/class="rank/g) || []).length >= 2 && (gameEndHtml(vmEnd).match(/Hand \d/g) || []).length === 4 && !/undefined|NaN/.test(gameEndHtml(vmEnd)));
 }
 
 done();

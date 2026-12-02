@@ -45,16 +45,17 @@ check('V1..V9 are all present in order', same(VARIANTS.map((v) => v.id), ['V1', 
   check('R1.3 hands are sorted by colour (R, Gold, Green, Blue, Purple) then number', same(h, sortCards(h)) && COLOURS.indexOf(cardColour(h[0])) <= COLOURS.indexOf(cardColour(h[h.length - 1])));
   const s = createGame({ seed: 1, players: 3 });
   check('R1.4 the engine keeps a per-hand record and a public discard pile', Array.isArray(s.handLog) && Array.isArray(s.discard));
-  check('R1.5 3 to 5 players; 2 and 6 refused', [3, 4, 5].every((n) => createGame({ seed: 1, players: n }).n === n)
-    && throws(() => createGame({ seed: 1, players: 2 })) && throws(() => createGame({ seed: 1, players: 6 })));
+  check('R1.5 2 to 5 players; 1 and 6 refused', [2, 3, 4, 5].every((n) => createGame({ seed: 1, players: n }).n === n)
+    && throws(() => createGame({ seed: 1, players: 1 })) && throws(() => createGame({ seed: 1, players: 6 })) && throws(() => createGame({ seed: 1, players: 0 })));
   check('R1.6 seat types are not engine state (any seat may be human or bot)', !('seats' in s) && !('bots' in s));
 }
 
 // ---------- R2 game structure ----------
-for (const [n, tricks] of [[3, 10], [4, 10], [5, 8]]) {
+for (const [n, tricks] of [[2, 10], [3, 10], [4, 10], [5, 8]]) {
   const { state } = randomGame(n, {}, `struct${n}`);
-  check(`R2.1 one hand per player at ${n} players`, state.phase === 'over' && state.handLog.length === n);
-  check(`R2.3 ${tricks} tricks per hand, ${tricks * n} per game at ${n} players`, state.handLog.every((h) => h.tricks.length === tricks) && state.measures.tricks === tricks * n);
+  const hands = n === 2 ? 4 : n; // R2.1: with two players each deals twice
+  check(`R2.1 ${hands} hands in a game at ${n} players (${n === 2 ? 'each player deals twice' : 'one hand per player'})`, state.phase === 'over' && state.handLog.length === hands && state.params.handsPerGame === hands);
+  check(`R2.3 ${tricks} tricks per hand, ${tricks * hands} per game at ${n} players`, state.handLog.every((h) => h.tricks.length === tricks) && state.measures.tricks === tricks * hands);
 }
 check('R2.2 the shrinking deck is a variant, not the default', DEFAULT_RULES.FORMAT === 'pad');
 {
@@ -66,6 +67,12 @@ check('R2.2 the shrinking deck is a variant, not the default', DEFAULT_RULES.FOR
   const { state } = randomGame(5, {}, 'rot', 2);
   check('R2.5 the deal passes left: dealer(h) = (firstDealer + h) mod n', state.handLog.every((h, i) => h.dealer === (2 + i) % 5));
   check('R2.5 the player left of the dealer leads the first trick', state.handLog.every((h) => h.firstLeader === (h.dealer + 1) % 5 && h.tricks[0].leader === h.firstLeader));
+  for (const fd of [0, 1]) {
+    const { state: two } = randomGame(2, {}, `rot2-${fd}`, fd);
+    check(`R2.5 two players, first dealer ${fd}: the deal alternates, each deals twice, the other player leads`, two.handLog.length === 4
+      && two.handLog.every((h, i) => h.dealer === (fd + i) % 2 && h.firstLeader === 1 - h.dealer && h.tricks[0].leader === h.firstLeader)
+      && two.handLog.filter((h) => h.dealer === 0).length === 2 && two.handLog.filter((h) => h.dealer === 1).length === 2);
+  }
   const { state: py } = randomGame(4, {}, 'py', 3);
   check('R2.5 firstDealer = n-1 gives the Python leader = h mod n', py.handLog.every((h, i) => h.firstLeader === i % 4));
 }
@@ -76,7 +83,7 @@ check('R2.2 the shrinking deck is a variant, not the default', DEFAULT_RULES.FOR
   const b = createGame({ seed: 'deal', players: 4 });
   const c = createGame({ seed: 'deal2', players: 4 });
   check('R3.1 seeded shuffle: same seed same deal, other seed other deal', same(a.hands, b.hands) && !same(a.hands, c.hands));
-  for (const [n, hs, aside] of [[3, 11, 22], [4, 11, 11], [5, 9, 10]]) {
+  for (const [n, hs, aside] of [[2, 11, 33], [3, 11, 22], [4, 11, 11], [5, 9, 10]]) {
     const g = createGame({ seed: `hs${n}`, players: n });
     check(`R3.2 ${hs} cards each and ${aside} set aside at ${n} players`, g.hands.every((h) => h.length === hs) && g.setAside.length === aside && conservation(g).ok);
   }
@@ -228,7 +235,7 @@ for (const [rule, winner] of [['first', 1], ['last', 2]]) {
 {
   let captured = 0; let noWinner = 0; let negative = 0; let consBad = 0;
   for (let i = 0; i < 30; i++) {
-    const n = 3 + (i % 3);
+    const n = 2 + (i % 4);
     const { state: g, events } = startGame({ seed: `rnd${i}`, players: n });
     const rng = makeRng(`rnd${i}:p`);
     while (g.toAct !== null) {
@@ -341,12 +348,51 @@ function ended(n, totals, banked, rules = {}, lost = null) {
   check('R13.4 / R19.5 the discard pile is public in every view', same(viewFor(state, 1).discard, state.discard));
 }
 
+// ---------- two players (R1.5, R2.1, R3.2; added 02/12/2026) ----------
+{
+  // Crafted two-card tricks: follow, trump and the bank work as at three or more players.
+  const g = position({ players: 2, hands: [['red-9', 'gold-1', 'blue-1'], ['red-2', 'blue-5', 'gold-9']], lines: [[], ['gold-3', 'gold-4']], leader: 0, tricksLeft: 3 });
+  const ev = play(g, 'red-9');
+  const tw = ev.find((e) => e.type === 'trick-won');
+  check('2p: a two-card trick: the higher led card wins and the winner banks nothing from an empty line', tw && tw.winner === 0 && tw.bankSize === 0 && same(g.lines[0], []));
+  check('2p: the losing card falls onto the right of the line (a 3-card line, nothing knocked off)', same(g.lines[1], ['gold-3', 'gold-4', 'red-2']) && tw.knocked.length === 0 && g.toAct === 0);
+  const t = position({ players: 2, hands: [['red-9', 'gold-1', 'blue-1'], ['blue-5', 'gold-2', 'green-2']], lines: [[], ['blue-3', 'gold-3']], leader: 0, tricksLeft: 3 });
+  const ev2 = play(t, 'red-9', 'blue-5');
+  const tw2 = ev2.find((e) => e.type === 'trick-won');
+  check('2p: with no card of the led colour, your trump colour wins, and the winner banks the whole line', tw2 && tw2.winner === 1 && tw2.byTrump && tw2.trumpColour === 'blue' && tw2.bankSize === 2 && tw2.bonus === 0 && same(t.piles[1], ['blue-3', 'gold-3']));
+  const f = position({ players: 2, hands: [['red-9', 'gold-1', 'blue-1'], ['red-2', 'red-3', 'blue-5']], leader: 0, tricksLeft: 3 });
+  applyAction(f, { type: 'play', card: 'red-9' });
+  check('2p: the second player must follow the colour led (only red is legal)', same(getValidActions(f).map((a) => a.card), ['red-2', 'red-3']) && throws(() => applyAction(roundTrip(f), { type: 'play', card: 'blue-5' })));
+  // Full seeded games.
+  let allOk = true; let cons = true; let twice = true; let lenOk = true; let notes = '';
+  for (let i = 0; i < 40; i++) {
+    const { state: s } = startGame({ seed: `two${i}`, players: 2 });
+    const rng = makeRng(`two${i}:p`);
+    while (s.toAct !== null) { applyAction(s, rngPick(rng, getValidActions(s))); if (!conservation(s).ok) cons = false; }
+    const r = s.result;
+    if (s.phase !== 'over' || s.handLog.length !== 4 || s.measures.tricks !== 40) { allOk = false; notes = `hands ${s.handLog.length} tricks ${s.measures.tricks}`; }
+    if (s.handLog.filter((h) => h.dealer === 0).length !== 2 || s.handLog.filter((h) => h.dealer === 1).length !== 2) twice = false;
+    if (!same(s.totals, [0, 1].map((p) => s.handLog.reduce((a, h) => a + h.scores[p], 0))) || r.ranking.length !== 2 || r.handScores.length !== 4 || r.hands !== 4) lenOk = false;
+  }
+  check('2p: a seeded game is 4 hands and 40 tricks and ends in a result', allOk, notes);
+  check('2p: cards are conserved after every action (40 games)', cons);
+  check('2p: each player deals twice, and totals are the four hand scores added', twice && lenOk);
+  const two = createGame({ seed: 'two-view', players: 2 });
+  check('2p: 11 cards each, 33 set aside and in no view', two.hands.every((h) => h.length === 11) && two.setAside.length === 33 && viewFor(two, 0).setAsideCount === 33 && !('setAside' in viewFor(two, 1)));
+  const lvlA = ended(2, [20, 20], [[], []], {}, [['red-1', 'red-2'], ['gold-1']]);
+  check('2p: level on the total, fewest cards left on the line wins', same(lvlA.winners, [1]) && lvlA.tiebreakUsed && !lvlA.shared);
+  const lvlB = ended(2, [20, 20], [[], []], {}, [['red-1'], ['gold-1']]);
+  check('2p: level on both, the win is shared', same(lvlB.winners, [0, 1]) && lvlB.shared && same(lvlB.ranking.map((x) => x.rank), [1, 1]));
+  const lvlC = ended(2, [19, 21], [[], []]);
+  check('2p: the higher total wins by its margin', same(lvlC.winners, [1]) && lvlC.margin === 2);
+}
+
 // ---------- RV1 LINE_LIMIT ----------
 {
   const g = position({ hands: [['red-11', 'gold-1'], ['red-2', 'gold-2'], ['red-3', 'gold-3'], ['red-4', 'gold-4']], lines: [[], ['green-1', 'green-2'], [], []], rules: { LINE_LIMIT: '2' } });
   play(g, 'red-11');
   check('RV1.1 LINE_LIMIT 2: a 3rd card knocks the leftmost off', g.handLog[0].tricks[0].knocked.some((k) => k.seat === 1 && k.card === 'green-1') && g.handLog[0].lost[1].length <= 2);
-  check('RV1.2 scaled: 2 at 3 players, 3 at 4 and 5', [3, 4, 5].map((n) => createGame({ seed: 1, players: n, rules: { LINE_LIMIT: 'scaled' } }).params.lineLimit).join() === '2,3,3');
+  check('RV1.2 scaled: 2 at 2 and 3 players, 3 at 4 and 5', [2, 3, 4, 5].map((n) => createGame({ seed: 1, players: n, rules: { LINE_LIMIT: 'scaled' } }).params.lineLimit).join() === '2,2,3,3');
   check('RV1 / R7.2 default limit is 3; numbers are accepted for LINE_LIMIT', createGame({ seed: 1, players: 4 }).params.lineLimit === 3 && resolveVariants({ LINE_LIMIT: 2 }).LINE_LIMIT === '2');
   let maxLine = 0;
   for (let i = 0; i < 10; i++) {
@@ -372,7 +418,7 @@ function ended(n, totals, banked, rules = {}, lost = null) {
 }
 
 // ---------- RV3 FORMAT shrinking ----------
-for (const n of [3, 4, 5]) {
+for (const n of [2, 3, 4, 5]) {
   let ok = true; let ends = true; let rot = true; let totalsOk = true; const detail = [];
   for (let i = 0; i < 15; i++) {
     const { state: g } = randomGame(n, { FORMAT: 'shrinking' }, `shr${n}-${i}`);
@@ -402,7 +448,7 @@ for (const n of [3, 4, 5]) {
 }
 
 // ---------- RV4 HAND_SIZE ten ----------
-for (const n of [3, 4, 5]) {
+for (const n of [2, 3, 4, 5]) {
   const g = createGame({ seed: `ten${n}`, players: n, rules: { HAND_SIZE: 'ten' } });
   check(`RV4.2 ten: 10 cards each, 9 tricks, ${55 - 10 * n} set aside at ${n}p`, g.hands.every((h) => h.length === 10) && g.tricksPerHand === 9 && g.setAside.length === 55 - 10 * n);
 }
@@ -414,13 +460,15 @@ for (const n of [3, 4, 5]) {
   const g4 = createGame({ seed: 'dp', players: 4, rules: { DECK_3P: 'drop_purple' } });
   check('RV5.3 drop_purple has no effect at 4 and 5 players', g4.params.deckSize === 55 && g4.rulesCode === 'std');
   check('RV5.3 rules_code shows deck3 only at 3 players', g.rulesCode === 'deck3-drop_purple');
+  const g2 = createGame({ seed: 'dp', players: 2, rules: { DECK_3P: 'drop_purple' } });
+  check('RV5.3 drop_purple has no effect at 2 players either (full deck, 33 aside, rules_code std)', g2.params.deckSize === 55 && g2.setAside.length === 33 && g2.rulesCode === 'std');
 }
 
 // ---------- RV6 LEFTOVER minus1 ----------
 {
   let ok = true; let negativeSeen = false;
   for (let i = 0; i < 40; i++) {
-    const { state: g } = randomGame(3 + (i % 3), { LEFTOVER: 'minus1' }, `m1-${i}`);
+    const { state: g } = randomGame(2 + (i % 4), { LEFTOVER: 'minus1' }, `m1-${i}`);
     for (const h of g.handLog) h.scores.forEach((x, s) => { if (x !== h.banked[s].length + h.bonuses[s] - h.lost[s].length) ok = false; if (x < 0) negativeSeen = true; });
   }
   check('RV6.2 minus1: hand score = cards banked + bonuses - cards left on the line', ok);
@@ -439,7 +487,7 @@ for (const n of [3, 4, 5]) {
   check('variants: every variant value is in the table with a label', VARIANTS.every((v) => v.values.every((x) => v.implemented.includes(x) && v.valueLabels[x])));
   const all = { LINE_LIMIT: 'scaled', FIRST_FALL: 'top', FORMAT: 'shrinking', HAND_SIZE: 'ten', DECK_3P: 'drop_purple', LEFTOVER: 'minus1', TIEBREAK: 'shared', TRUMP_TIES: 'last' };
   let combos = true;
-  for (const n of [3, 4, 5]) { const { state } = randomGame(n, all, `combo${n}`); if (state.phase !== 'over' || !conservation(state).ok) combos = false; }
+  for (const n of [2, 3, 4, 5]) { const { state } = randomGame(n, all, `combo${n}`); if (state.phase !== 'over' || !conservation(state).ok) combos = false; }
   check('R17.1 every value combined still plays to the end', combos);
 }
 
@@ -464,7 +512,7 @@ for (const n of [3, 4, 5]) {
   // R20.1 complete and sound; R20.3 the view gives the same legal actions.
   let bad = 0; let viewBad = 0; let checked = 0;
   for (let i = 0; i < 12; i++) {
-    const n = 3 + (i % 3);
+    const n = 2 + (i % 4);
     const g = createGame({ seed: `legal${i}`, players: n, rules: i % 4 === 3 ? { FIRST_FALL: 'top' } : {} });
     const rng = makeRng(`legal${i}`);
     while (g.toAct !== null) {
@@ -488,7 +536,7 @@ for (const n of [3, 4, 5]) {
   // determinise: a full state consistent with a view (for search bots).
   let bad = 0; const problems = [];
   for (let i = 0; i < 20; i++) {
-    const n = 3 + (i % 3);
+    const n = 2 + (i % 4);
     const rules = i % 5 === 4 ? { FORMAT: 'shrinking' } : {};
     const g = createGame({ seed: `det${i}`, players: n, rules });
     const rng = makeRng(`det${i}`);
@@ -511,7 +559,7 @@ for (const n of [3, 4, 5]) {
 }
 
 // ---------- R22 constants ----------
-check('R22 constants: 3-5 players, hand sizes 11/11/9, line 3, shrinking min 4 and cap 11', CONSTANTS.MIN_PLAYERS === 3 && CONSTANTS.MAX_PLAYERS === 5
-  && same(CONSTANTS.HAND_SIZE_BY_COUNT, { 3: 11, 4: 11, 5: 9 }) && DEFAULT_RULES.LINE_LIMIT === '3' && CONSTANTS.MIN_HAND_SHRINKING === 4 && CONSTANTS.SHRINKING_HAND_CAP === 11);
+check('R22 constants: 2-5 players, hand sizes 11/11/11/9, 4 hands at 2 players, line 3, shrinking min 4 and cap 11', CONSTANTS.MIN_PLAYERS === 2 && CONSTANTS.MAX_PLAYERS === 5
+  && same(CONSTANTS.HAND_SIZE_BY_COUNT, { 2: 11, 3: 11, 4: 11, 5: 9 }) && CONSTANTS.HANDS_PER_GAME_TWO_PLAYER === 4 && DEFAULT_RULES.LINE_LIMIT === '3' && CONSTANTS.MIN_HAND_SHRINKING === 4 && CONSTANTS.SHRINKING_HAND_CAP === 11);
 
 done();

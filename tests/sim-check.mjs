@@ -17,6 +17,7 @@ const mean = (xs) => xs.reduce((s, x) => s + x, 0) / xs.length;
 
 // ---- determinism, termination, consistency ----
 for (const argv of [
+  ['--players=2', '--seats=medium,easy', '--games=60', '--seed=7'],
   ['--players=3', '--seats=easy', '--games=60', '--seed=7'],
   ['--players=4', '--seats=medium,easy,greedy,medium', '--games=60', '--seed=7', '--jitter=10'],
   ['--players=5', '--seats=medium', '--games=40', '--seed=9', '--variant.LINE_LIMIT=2', '--variant.LEFTOVER=minus1'],
@@ -28,7 +29,7 @@ for (const argv of [
   const games = JSON.parse(a);
   const n = parseArgs(argv).players;
   const tricksPer = n === 3 ? 30 : 40;
-  check('every game played all its tricks', games.every((g) => g.tricks === tricksPer && g.hs.length === n));
+  check('every game played all its tricks', games.every((g) => g.tricks === tricksPer && g.hs.length === (n === 2 ? 4 : n)));
   check('each hand score row matches the totals', games.every((g) => g.tot.every((t, s) => g.hs.reduce((x, h) => x + h[s], 0) === t)));
   check('a winner has the top total and a tiebreak never widens the tie', games.every((g) => g.win.length >= 1 && g.win.length <= g.tied.length && g.win.every((s) => g.tot[s] === Math.max(...g.tot))));
   const tbArg = (argv.find((x) => x.startsWith('--variant.TIEBREAK=')) || '=leftover').split('=')[1];
@@ -48,10 +49,11 @@ check('different seeds differ', JSON.stringify(run(['--games=30', '--seed=1', '-
 // ---- refusals ----
 {
   let threw = 0;
-  for (const bad of [['--variant.NOPE=1'], ['--variant.LINE_LIMIT=9'], ['--seats=genius'], ['--players=2'], ['--players=4', '--seats=easy,easy'], ['--const.NOPE=1']]) {
+  for (const bad of [['--variant.NOPE=1'], ['--variant.LINE_LIMIT=9'], ['--seats=genius'], ['--players=1'], ['--players=6'], ['--players=4', '--seats=easy,easy'], ['--const.NOPE=1']]) {
     try { parseArgs(bad); } catch { threw++; }
   }
-  check('bad variants, bots and counts are refused', threw === 6, `${threw}/6`);
+  check('bad variants, bots and counts (1 and 6 players) are refused', threw === 7, `${threw}/7`);
+  check('two players is accepted', parseArgs(['--players=2', '--seats=easy']).players === 2);
 }
 
 // ---- one sanity number: timed bots, 4p, banked cards per hand (Python 4.9; no bonus, as in the Python) ----

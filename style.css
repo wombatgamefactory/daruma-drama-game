@@ -137,6 +137,7 @@ legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
   background: var(--teal) url(assets/table-texture.webp) 0 0 / 300px 300px;
   grid-template-columns: 1fr 1fr;
 }
+.table[data-n='2'] { grid-template-areas: 'r1 r1' 'centre centre' 'me me'; }
 .table[data-n='3'] { grid-template-areas: 'r1 r2' 'centre centre' 'me me'; }
 .table[data-n='4'] { grid-template-areas: 'r1 r2' 'r3 r3' 'centre centre' 'me me'; }
 .table[data-n='5'] { grid-template-areas: 'r1 r2' 'r3 r4' 'centre centre' 'me me'; }
@@ -345,6 +346,7 @@ body[data-busy='1'] .area-centre { cursor: pointer; }
   .hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
   .card.is-first:not(:first-child) { margin-left: 6px; }
   .table { padding: 14px; gap: 10px; background-size: 360px 360px; }
+  .table[data-n='2'] { grid-template-columns: 1fr 2fr 1fr; grid-template-areas: '. r1 .' '. centre .' '. me .'; }
   .table[data-n='3'] { grid-template-columns: 1fr 1.25fr 1fr; grid-template-areas: 'r1 centre r2' '. me .'; }
   .table[data-n='4'] { grid-template-columns: 1fr 1.5fr 1fr; grid-template-areas: '. r2 .' 'r1 centre r3' '. me .'; }
   .table[data-n='5'] { grid-template-columns: 1fr 1.1fr 1.1fr 1fr; grid-template-areas: '. r2 r3 .' 'r1 centre centre r4' '. me me .'; }

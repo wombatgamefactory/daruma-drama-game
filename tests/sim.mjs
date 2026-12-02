@@ -3,7 +3,7 @@
 //   node tests/sim.mjs --players=4 --seats=medium,medium,hard,easy --games=2000 --seed=1
 //        [--rotate=1] [--jitter=5] [--threads=4] [--variant.LINE_LIMIT=2 ...] [--const.X=Y] [--out=path]
 //
-//  --players=3|4|5      table size. Default: the number of --seats entries (or 4).
+//  --players=2|3|4|5    table size. Default: the number of --seats entries (or 4).
 //  --seats=a,b,c,d      bot level per seat: easy | medium | hard | greedy (ids from the bot registry).
 //                       One entry fills every seat. Default: medium for every seat.
 //  --games=N            games to play.
@@ -61,7 +61,7 @@ export function parseArgs(argv) {
   }
   if (!a.seats) a.seats = ['medium'];
   if (a.players === null) a.players = a.seats.length > 1 ? a.seats.length : 4;
-  if (![3, 4, 5].includes(a.players)) throw new Error('--players must be 3, 4 or 5');
+  if (![2, 3, 4, 5].includes(a.players)) throw new Error('--players must be 2, 3, 4 or 5');
   if (a.seats.length === 1) a.seats = Array(a.players).fill(a.seats[0]);
   if (a.seats.length !== a.players) throw new Error(`--seats lists ${a.seats.length} bots for ${a.players} players`);
   const known = botLevels().map((l) => l.id);

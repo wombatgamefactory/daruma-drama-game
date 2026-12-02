@@ -16,7 +16,7 @@ export const MAX_BOT_FAILURES = 3;
 
 /**
  * @param {object} cfg
- * @param {{type: string, name?: string}[]} cfg.seats  3-5 seats: type 'human' or a bot level ('easy', ...)
+ * @param {{type: string, name?: string}[]} cfg.seats  2-5 seats: type 'human' or a bot level ('easy', ...)
  * @param {number|string} cfg.seed                    the UI picks it (e.g. from the clock); required
  * @param {object} [cfg.rules]                        variant overrides (the Playtest rules panel)
  * @param {number|null} [cfg.firstDealer]             default: drawn from the seed (R2.4)

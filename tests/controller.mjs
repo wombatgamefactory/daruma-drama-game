@@ -95,6 +95,34 @@ function humanTurn(ctl, rng, stats) {
   check('pass-and-play: names from setup are used', ctl.names[0] === 'Ann' && ctl.log.some((l) => /Ann|Bo|Cy/.test(l.text)));
 }
 
+// ---------- two seats (02/12/2026): one human v a bot, and two humans passing the device ----------
+{
+  const ctl = createController({ seats: [{ type: 'human' }, { type: 'medium' }], seed: 'two-1' });
+  const rng = makeRng('two-1');
+  const stats = { refusalMessages: 0, badAccept: 0, badRefuse: 0, turns: 0 };
+  let guard = 0; let shownOk = true;
+  while (!ctl.isFinished() && guard++ < 500) {
+    ctl.runBots();
+    if (ctl.isHumanTurn()) { if (ctl.shownSeat() !== 0 || ctl.needsHandoff()) shownOk = false; humanTurn(ctl, rng, stats); }
+  }
+  check('human v 1 Medium: the game finishes after 4 hands, with a result for two seats', ctl.isFinished() && ctl.state.handLog.length === 4 && ctl.state.result.ranking.length === 2 && conservation(ctl.state).ok);
+  check('human v 1 Medium: no hand-off, illegal cards refused, zero refused bot proposals, the human is "You"', shownOk && stats.refusalMessages > 0 && stats.badAccept === 0 && stats.badRefuse === 0 && ctl.botRefusals === 0 && ctl.log.some((l) => /^You (win|lead|play)/.test(l.text)));
+  const pp = createController({ seats: [{ type: 'human', name: 'Ann' }, { type: 'human', name: 'Bo' }], seed: 'two-pp' });
+  const rng2 = makeRng('two-pp');
+  const st2 = { refusalMessages: 0, badAccept: 0, badRefuse: 0, turns: 0 };
+  let handoffs = 0; let fallHandoffs = 0; let leak = false; let g2 = 0;
+  while (!pp.isFinished() && g2++ < 1000) {
+    pp.runBots();
+    if (!pp.isHumanTurn()) continue;
+    const seat = pp.toAct();
+    if (pp.needsHandoff()) { handoffs++; if (pp.state.phase === 'fall') fallHandoffs++; if (pp.shownSeat() === seat) leak = true; pp.reveal(seat); }
+    if (pp.needsHandoff() || pp.shownSeat() !== seat) leak = true;
+    humanTurn(pp, rng2, st2);
+  }
+  check('2 humans pass-and-play: the game finishes (4 hands) with a hand-off before every decision and no hand shown early', pp.isFinished() && pp.state.handLog.length === 4 && handoffs > 20 && !leak, `${handoffs}`);
+  check('2 humans pass-and-play: the simultaneous first fall hands off between the two (2 a hand)', fallHandoffs >= 6, `${fallHandoffs}`);
+}
+
 // ---------- all bots, 5 seats, with a variant ----------
 {
   const ctl = createController({ seats: Array.from({ length: 5 }, () => ({ type: 'easy' })), seed: 'bots', rules: { LINE_LIMIT: '2' } });

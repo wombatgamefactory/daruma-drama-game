@@ -310,6 +310,45 @@ const NONE = { onGameStart() {}, onTrickEnd() {}, onHandEnd() {}, onGameEnd() {}
   delete globalThis.localStorage; delete globalThis.window; delete globalThis.location;
 }
 
+// ---------- two players (02/12/2026): the store, the stats screen, the CSV and analytics cope with players = 2 ----------
+{
+  const st = fakeStorage();
+  const store = createStatsStore(() => st);
+  const rec = createRecorder(store);
+  const hooks = { ...NONE, onGameStart: (i) => rec.gameStart(i), onGameEnd: (i) => rec.gameEnd(i) };
+  runSession({ seats: [{ type: 'easy' }, { type: 'easy' }, { type: 'easy' }], seed: 21 }, hooks); // a 3-player game saved beside it
+  runSession({ seats: [{ type: 'human', name: 'Jo' }, { type: lvl('hard') }], seed: 22 }, hooks);
+  runSession({ seats: [{ type: 'easy' }, { type: lvl('medium') }], seed: 23, rules: { LINE_LIMIT: 'scaled' } }, hooks);
+  const data = store.load();
+  const two = data.games.filter((g) => g.players === 2);
+  check('2p store: two 2-player records beside a 3-player one', data.games.length === 3 && two.length === 2);
+  const a = two[0];
+  check('2p store: 4 hands, 2 scores a hand, 2 seats, 40 tricks, 2 ranked rows', a.hands === 4 && a.hand_scores.length === 4 && a.hand_scores.every((h) => h.length === 2) && a.seats.length === 2 && a.tricks === 40 && a.ranking.length === 2 && a.totals.length === 2 && a.lost_cards.length === 2 && a.knock_offs.length === 2);
+  check('2p store: totals are the summed hand scores, winners hold the top total', a.totals.every((t, s) => t === a.hand_scores.reduce((x, h) => x + h[s], 0)) && a.winners.every((s) => a.totals[s] === a.winning_score));
+  check('2p store: the code is std; scaled shows as line-scaled', a.rules_code === 'std' && two[1].rules_code === 'line-scaled' && two[1].rules.LINE_LIMIT === 'scaled');
+  const sum = summarise(data.games);
+  check('2p summary: a "2" bucket by player count (2 games x 4 hands x 2 seats = 16 scores), the 3-player bucket unharmed', Object.keys(sum.byPlayers).join() === '2,3' && sum.byPlayers[2].games === 2 && sum.byPlayers[2].hands === 16 && sum.byPlayers[3].games === 1 && sum.byPlayers[3].hands === 9);
+  check('2p summary: seat positions count only the seats that were played', sum.bySeat[0].seats === 3 && sum.bySeat[1].seats === 3 && sum.bySeat[2].seats === 1 && sum.bySeat[3].seats === 0);
+  const html = statsHtml(data);
+  check('2p view: the stats screen has a "2 players" row and no NaN', html.includes('2 players') && !/NaN|undefined/.test(html));
+  const rows = parseCsv(toCsv(data.games));
+  const col = (name) => CSV_COLUMNS.indexOf(name);
+  check('2p csv: players 2, two seat columns filled, the rest empty, 4 hand scores', rows[2][col('players')] === '2' && rows[2][col('seat2_type')] === lvl('hard') && rows[2][col('seat3_type')] === '' && rows[2][col('hand_scores')].split('|').length === 4 && rows[2].length === CSV_COLUMNS.length);
+  // analytics: what a 2-player game sends
+  const calls = [];
+  globalThis.window = { gtag: (...x) => calls.push(x), addEventListener() {} };
+  analytics._reset();
+  const ah = { onGameStart: (i) => analytics.trackGameStart(i), onTrickEnd: (i) => analytics.trackTrickEnd(i), onHandEnd: (i) => analytics.trackHandEnd(i), onGameEnd: (i) => analytics.trackGameEnd(i), onGameAbandoned: () => analytics.trackGameAbandoned() };
+  const g = runSession({ seats: [{ type: 'human', name: 'Secret Jo' }, { type: lvl('medium') }], seed: 24 }, ah);
+  const gs = calls.filter((c) => c[1] === 'game_start').map((c) => c[2]);
+  const he = calls.filter((c) => c[1] === 'hand_end').map((c) => c[2]);
+  const ge = calls.filter((c) => c[1] === 'game_end').map((c) => c[2]);
+  check('2p analytics: game_start sends player_count 2, 1 human, 1 bot, its level and rules_code std', gs.length === 1 && gs[0].player_count === 2 && gs[0].human_players === 1 && gs[0].bot_players === 1 && gs[0].bot_levels === lvl('medium') && gs[0].rules_code === 'std', JSON.stringify(gs[0]));
+  check('2p analytics: four hand_end events numbered 1 to 4, then one game_end with hands 4 and tricks 40', he.map((h) => h.hand_number).join() === '1,2,3,4' && ge.length === 1 && ge[0].player_count === 2 && ge[0].hands === 4 && ge[0].tricks === 40 && Number.isInteger(ge[0].winning_score) && ge[0].human_rank === g.state.result.ranking.find((r) => r.seat === 0).rank, JSON.stringify(ge[0]));
+  check('2p analytics: only whitelisted params, no name', calls.every((c) => Object.keys(c[2]).every((k) => analytics.ALLOWED_PARAMS.includes(k))) && !JSON.stringify(calls).includes('Secret'));
+  delete globalThis.window;
+}
+
 // ---------- records from before the 01/11/2026 rules change ----------
 {
   const oldRules = { LINE_LIMIT: '3', FIRST_FALL: 'chosen', FORMAT: 'pad', HAND_SIZE: 'standard', DECK_3P: 'full', LEFTOVER: 'lost', TIEBREAK: 'colours', TRUMP_TIES: 'first' };
