@@ -57,6 +57,19 @@ export function boardFromState(state, humanSeats = []) {
   };
 }
 
+/**
+ * The first fall made by this batch of events, as { seat, card }, or null. The 'fall-chosen' event carries no card (it is
+ * still secret), so the card is read from where the engine now holds it: the reveal when this was the last choice, else
+ * the pending slot. Only the board of a seat whose hand is drawn uses it (reduceBoard).
+ */
+export function chosenFall(events, state) {
+  const ev = events.find((e) => e.type === 'fall-chosen');
+  if (!ev) return null;
+  const revealed = events.find((e) => e.type === 'falls-revealed');
+  const card = revealed ? revealed.falls[ev.seat] : (state.pending ? state.pending[ev.seat] : null);
+  return card ? { seat: ev.seat, card } : null;
+}
+
 function nextUnchosen(chosen, seat, n) {
   for (let k = 1; k < n; k++) {
     const s = (seat + k) % n;
@@ -68,7 +81,7 @@ function nextUnchosen(chosen, seat, n) {
 /**
  * The board after one engine event. `ctx`:
  *   liveHands(seat)   the live state's hand for a human seat (used when a hand is dealt)
- *   fall              { seat, card } for the first fall the human just chose (the event has no card)
+ *   fall              { seat, card } for the first fall just chosen (chosenFall: the event has no card)
  */
 export function reduceBoard(board, ev, ctx = {}) {
   const b = copy(board);

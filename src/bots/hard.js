@@ -122,6 +122,7 @@ export function searchAction(view, rng, { samples = null, prior = HARD_TIMED_PRI
 export const hardBot = {
   id: 'hard',
   label: 'Hard',
+  fallback: 'medium', // the main thread answers with Medium when the Worker cannot
   chooseAction(view, rng) {
     return searchAction(view, rng).action;
   },

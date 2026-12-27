@@ -2,7 +2,7 @@
 
 A trick-taking card game for 2 to 5 players, played in the browser. About 30 to 40 minutes a game, ages 10 and up.
 
-*Fall seven times, stand up eight.* Every card you lose with stays in front of you, knocked over, in a **fall line**. Your oldest fallen card is your own **personal trump**. Lose tricks to build a line, then win one to rise and bank every card in it as points. The art of the game is choosing when to stand up.
+*Losing earns you a trump of your own.* Every card you lose with stays in front of you, knocked over, in a **fall line**. Your oldest fallen card is your own **personal trump**. Lose tricks to build a line, then win one to rise and bank every card in it as points. The art of the game is choosing when to stand up.
 
 **Play it online: <https://www.wombatgamefactory.com/daruma-drama-game/>**
 
@@ -14,7 +14,7 @@ A trick-taking card game for 2 to 5 players, played in the browser. About 30 to 
 - Every loser's card falls onto the right-hand end of their line (three cards at most: a fourth knocks the leftmost off, and your trump changes). The winner banks their whole line into their score pile (1 point a card, plus 2 bonus points for rising from a full line of three) and leads next with an empty line.
 - A hand lasts until the cards run out. Cards still lying in a line are lost; you score the cards you banked. Everybody deals once (twice each with two players), so a game is 3 to 5 hands. Highest total wins; if players tie, the one who left the fewest cards on their line at the ends of hands wins.
 
-The printed rule book is in [`rules/`](rules/daruma-drama-rule-book-v6.pdf), and the page has a short how-to-play.
+The printed rule book is in [`rules/`](rules/daruma-drama-rule-book-v8.pdf), and the page has a short how-to-play.
 
 ## What is in the game
 
@@ -45,19 +45,20 @@ Two URL options are handy while testing: `?seed=7` makes the deals repeatable, a
 npm test
 ```
 
-Runs every Node test suite: the engine's purity, the rules (one check per numbered rule), a replay of games recorded from the original Python simulator, a smoke test that plays thousands of bot games under every rules variant, the game controller, the three bot levels, the simulator, the stats store, the analytics whitelist and the interface helpers. It needs only Node.js.
+Runs every Node test suite: the shared shell's checks (the page contract, the engine's purity, thousands of bot games under every rules switch, the controller, the bot driver, the stats store and analytics whitelist, the interface) and then this game's own: the rules (one check per numbered rule), a replay of games recorded from the original Python simulator, the game's controller checks, the three bot levels, the simulator, the interface words and screens, and the stored records. It needs only Node.js. `npm run test:engine` runs the subset that needs only the engine and bots.
 
 ```sh
 npm run test:browser
 ```
 
-Drives the real page in headless Chromium: full games against each bot level at 2, 3, 4 and 5 players, pass-and-play, a game under non-standard rules, the stats screen and exports, the bug reporter and several screen widths. This one needs [Playwright](https://playwright.dev) (`npm install -g playwright`, then `npx playwright install chromium`); the tests look for it in the global npm folder, or in the folder named by the `PLAYWRIGHT_PATH` environment variable.
+Drives the real page in headless Chromium: full games at every player count and bot level, pass-and-play, rules switches, the stats screen and exports, the bug reporter and several screen widths. This one needs [Playwright](https://playwright.dev) (`npm install -g playwright`, then `npx playwright install chromium`); the tests look for it in the global npm folder, or in the folder named by the `PLAYWRIGHT_PATH` environment variable.
 
-Two more scripts are for people preparing a release:
+Three more scripts are for preparing a release:
 
 ```sh
-npm run qa      # a longer browser run from a sub-path, with screenshots in your temp folder
-npm run sweep   # checks that nothing private or oversized is in the files that would be published
+npm run qa           # a longer browser run from a sub-path, with screenshots in your temp folder
+npm run sweep        # checks that nothing private or oversized is in the files that would be published
+npm run sweep:plant  # proves the sweep fails when a leak is planted in a scratch copy
 ```
 
 ## The bots
@@ -85,14 +86,21 @@ The header of `tests/sim.mjs` lists every option. Output goes to `tests/tmp/`, w
 ## Project layout
 
 ```text
-index.html, style.css      the page and its styles
+index.html                 the page
+kit.css, style.css         the shared shell's styles, then this game's theme and table
 src/engine/                the rules: pure functions on a plain-JSON game state (no DOM, no clock)
 src/bots/                  Easy, Medium and Hard bots (and a "greedy" bot the simulator can seat)
-src/ui/                    the interface: setup page, game screen, stats, bug reporter, analytics
-assets/                    runtime art, and manifest.json listing every image
+src/game/                  port.js (what the shell needs from the game), words.js (the theme's words), stats.js
+src/ui/                    this game's own parts of the page: table, hand, hints, setup-page content
+src/kit/                   the shared page shell; its one module script, app.js, is the page's entry
+assets/                    runtime art (manifest.json lists every image) and the two typefaces (fonts/)
 rules/                     the printed rule book (PDF)
-tests/                     Node suites, Playwright suites, the simulator and tests/qa (QA run and sweep)
+tests/                     this game's test suites and the simulator; tests/game-support.mjs tells the shared tests about the game
+tests/kit/                 the shared test suites
+kit-lock.json              the shared files' fingerprints
 ```
+
+The files under `src/kit/`, `tests/kit/` and `kit.css` are shared between games and are never edited here.
 
 The engine never touches the page, so the same code runs in the browser, in the Node tests and in the simulator.
 

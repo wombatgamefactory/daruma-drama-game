@@ -1,4 +1,4 @@
-// rng.js - the seeded random number generator (mulberry32).
+// rng.js - the seeded random number generator (mulberry32). Game-agnostic: keep as it is.
 //
 // An RNG is a plain JSON object `{ s: <int32> }`; every function advances it in place.
 // Nothing in src/engine or src/bots may use any other source of randomness.

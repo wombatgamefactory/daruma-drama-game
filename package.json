@@ -6,10 +6,13 @@
   "description": "Browser version of the trick-taking card game Daruma Drama",
   "scripts": {
     "dev": "npx http-server -p 8080 -c-1",
-    "test": "node tests/run-all.mjs",
+    "test": "node tests/kit/run-all.mjs",
+    "test:engine": "node tests/kit/run-all.mjs --engine",
     "sim": "node tests/sim.mjs",
-    "test:browser": "node tests/ui-browser.mjs --require && node tests/stats-browser.mjs --require",
-    "qa": "node tests/qa/qa-run.mjs",
-    "sweep": "node tests/qa/sweep.mjs"
+    "sweep": "node tests/kit/qa/sweep.mjs --strict",
+    "sweep:plant": "node tests/kit/qa/sweep-plant.mjs",
+    "test:ui": "node tests/kit/ui-browser.mjs --require",
+    "test:browser": "node tests/kit/ui-browser.mjs --require && node tests/kit/stats-browser.mjs --require",
+    "qa": "node tests/kit/qa/qa-run.mjs"
   }
 }

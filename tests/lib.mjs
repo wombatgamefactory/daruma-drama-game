@@ -1,26 +1,9 @@
-// lib.mjs - a tiny check harness shared by the suites (no framework), plus game helpers.
+// lib.mjs - this game's test helpers: a hand-built position, a card player and the every-card-in-one-place check.
+// The check harness itself is the shared one.
 
 import { createGame, applyAction, fullDeck, sortCards } from '../src/engine/index.js';
 
-export function suite(name) {
-  let pass = 0;
-  const failures = [];
-  function check(label, cond, detail = '') {
-    if (cond) pass++;
-    else failures.push(`${label}${detail ? ` -- ${detail}` : ''}`);
-  }
-  function done() {
-    for (const f of failures) console.log(`  FAIL ${f}`);
-    console.log(`${name}: ${pass} passed, ${failures.length} failed`);
-    if (failures.length) process.exitCode = 1;
-    return failures.length === 0;
-  }
-  return { check, done };
-}
-
-export const roundTrip = (x) => JSON.parse(JSON.stringify(x));
-export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-export const throws = (fn, re) => { try { fn(); return false; } catch (e) { return re ? re.test(e.message) : true; } };
+export { suite, roundTrip, same, throws } from './kit/lib.mjs';
 
 /**
  * A hand-built position in the middle of a hand, phase 'play', nobody's trick started.
