@@ -317,14 +317,34 @@ body[data-busy='1'] .area-centre { cursor: pointer; }
   .table[data-n='5'] { --lw: 28px; --tw: 52px; }
   .side { position: sticky; top: 8px; }
 }
+/* On a computer the table is kept low, so that the trick, your own line and your hand fit in one window: the seats above and
+   below the trick lie flat (in one row, or two where they share a row). In a shorter window the hand stays in view at the bottom. */
+@media (min-width: 1000px) {
+  .table[data-n='2'] { grid-template-areas: 'r1 r1 r1' '. centre .' 'me me me'; }
+  .table[data-n='3'] { grid-template-areas: 'r1 centre r2' 'me me me'; }
+  .table[data-n='4'] { grid-template-areas: 'r2 r2 r2' 'r1 centre r3' 'me me me'; }
+  .table[data-n='5'] { grid-template-areas: 'r2 r2 r3 r3' 'r1 centre centre r4' 'me me me me'; }
+  .area-me, .table[data-n='2'] .area-r1, .table[data-n='4'] .area-r2, .table[data-n='5'] .area-r2, .table[data-n='5'] .area-r3 {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: 4px 14px;
+  }
+  .area-me, .table[data-n='2'] .area-r1, .table[data-n='4'] .area-r2 { grid-template-columns: minmax(0, 1fr) clamp(196px, 19.5vw, 250px) calc(3 * var(--lw) * 1.4286 + 12px) 112px; }
+  .trick__meta { min-height: 24px; }
+  .table[data-n='5'] .stat__label { letter-spacing: 0; }
+}
+@media (min-width: 1000px) and (min-height: 680px) {
+  .handbox { position: sticky; bottom: 0; z-index: 5; }
+}
 @media (min-width: 1280px) {
   :root { --lw: 44px; --tw: 74px; }
   .table[data-n='4'] { --tw: 58px; --lw: 44px; }
   .table[data-n='5'] { --lw: 36px; --tw: 64px; }
 }
 /* Five players on a tablet or a small laptop: the side seats are narrow, so trump and bank stack and the trump colour is never cut off. */
-@media (min-width: 700px) and (max-width: 1279px) {
+@media (min-width: 700px) and (max-width: 999px) {
   .table[data-n='5'] .seat__stats { grid-template-columns: 1fr; }
+}
+@media (min-width: 1000px) and (max-width: 1279px) {
+  .table[data-n='5'] .area-r1 .seat__stats, .table[data-n='5'] .area-r4 .seat__stats { grid-template-columns: 1fr; }
 }
 @media (min-width: 1100px) {
   .landing .hero { grid-column: 1 / -1; display: grid; grid-template-columns: 1.5fr 1fr; align-items: center; column-gap: 24px; }

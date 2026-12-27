@@ -65,6 +65,20 @@ const logTricks = (page) => page.locator('.log__item--trick').count();
   await page.close();
 }
 
+// ---------- a computer's window: the trick, your own line and your hand are all in view at the start, with no scrolling ----------
+for (const [w, h, n] of [[1440, 900, 4], [1440, 900, 5], [1280, 800, 4], [1280, 800, 2], [1100, 800, 4]]) {
+  const page = await newPage(w, h);
+  await setup(page, { players: n, q: 'seed=7', delay: 0 });
+  await page.waitForSelector('.hand .card.is-legal');
+  const m = await page.evaluate(() => {
+    const box = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) }; };
+    return { scrolled: window.scrollY, height: window.innerHeight, centre: box('.area-centre'), me: box('.area-me'), hand: box('.hand'), handbox: box('.handbox') };
+  });
+  check(`${w} x ${h}, ${n} players: the trick, your own line and every card of your hand are in view without scrolling, and none covers another`,
+    m.scrolled === 0 && m.centre.top >= 0 && m.centre.bottom <= m.me.top && m.me.bottom <= m.handbox.top + 1 && m.hand.bottom <= m.height, JSON.stringify(m));
+  await page.close();
+}
+
 // ---------- 4 players: the seats, the first fall, the log ----------
 {
   const page = await newPage();
