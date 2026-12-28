@@ -110,4 +110,4 @@ Game design: Dean Morris, Wombat Game Factory. Prototype art.
 
 ## Copyright
 
-© 2026 Dean Morris. All rights reserved. See [LICENSE](LICENSE).
+© 2026 Dean Morris. All rights reserved. See [LICENSE](LICENSE.md).
