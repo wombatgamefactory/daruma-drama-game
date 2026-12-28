@@ -21,8 +21,8 @@ export { COLOUR_NAMES, cardName, listCardNames };
 export const GAME_NAME = 'Daruma Drama';
 export const GAME_SLUG = 'daruma-drama';
 export const PUBLISH_URL = 'https://www.wombatgamefactory.com/daruma-drama-game/';
-export const RULEBOOK_URL = 'rules/daruma-drama-rule-book-v8.pdf';
-export const FOOTER = 'Rule book v8 \u00b7 Prototype art';
+export const RULEBOOK_URL = 'rules/daruma-drama-rule-book-v9.pdf';
+export const FOOTER = '© 2026 Dean Morris. All rights reserved. · Rule book v9 \u00b7 Prototype art';
 /** The tag line: the setup page's hook (the first line under the title art) and the top of the final result. */
 export const TAGLINE = 'Losing earns you a trump of your own.';
 export const SUB_LINE = 'Every card you lose with lies knocked over in front of you, and the oldest is your trump. Win a trick to bank the whole line.';
