@@ -14,7 +14,7 @@ A trick-taking card game for 2 to 5 players, played in the browser. About 30 to 
 - Every loser's card falls onto the right-hand end of their line (three cards at most: a fourth knocks the leftmost off, and your trump changes). The winner banks their whole line into their score pile (1 point a card, plus 2 bonus points for rising from a full line of three) and leads next with an empty line.
 - A hand lasts until the cards run out. Cards still lying in a line are lost; you score the cards you banked. Everybody deals once (twice each with two players), so a game is 3 to 5 hands. Highest total wins; if players tie, the one who left the fewest cards on their line at the ends of hands wins.
 
-The printed rule book is in [`rules/`](rules/daruma-drama-rule-book-v9.pdf), and the page has a short how-to-play.
+The printed rule book is in [`rules/`](rules/daruma-drama-rule-book-v10.pdf), and the page has a short how-to-play.
 
 ## What is in the game
 
